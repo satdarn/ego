@@ -1,0 +1,21 @@
+# Zig build output
+.zig-cache/
+zig-out/
+
+# Build artefacts not owned by the source tree
+/build/
+/os/build/
+
+# Compiler images
+*.ego.exe
+
+# Editor / OS noise
+.DS_Store
+*.swp
+
+# Local planning notes (keep the public repo product-only)
+/plan/
+
+# NOTE: do not add a blanket "*.s" rule. Hand-written assembly such as
+# os/boot.s and os/trap.s is source and must stay tracked. Point
+# `ego-cc --emit-asm` output at /build/ instead.

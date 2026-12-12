@@ -1,0 +1,25 @@
+// Conformance: docs/language.md section 14.4, with a `main` that prints the
+// result so the emulator output can be checked.
+import "std/io.ego";
+
+pub enum TokenKind {
+    Eof,
+    Identifier,
+    Number,
+    Punctuation,
+}
+
+fn describe(kind: TokenKind) -> *u8 {
+    match (kind) {
+        TokenKind.Eof => { return "end of file"; }
+        TokenKind.Identifier => { return "identifier"; }
+        TokenKind.Number => { return "number"; }
+        TokenKind.Punctuation => { return "punctuation"; }
+        else => { return "unknown"; }
+    }
+}
+
+pub fn main(argc: i32, argv: **u8, envp: **u8) -> i32 {
+    io.println(describe(TokenKind.Number));
+    return 0;
+}

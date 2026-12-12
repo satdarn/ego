@@ -1,0 +1,60 @@
+//! Minimal console I/O for the freestanding Ego environment.
+//!
+//! Output is written directly to the emulator's UART transmit register, so this
+//! module works in kernel images where no syscall interface exists yet.
+
+const UART_RX: u32 = 0xFFFF0000;
+const UART_TX: u32 = 0xFFFF0004;
+
+pub fn putchar(c: char) {
+    var uart: *u8 = UART_TX as *u8;
+    *uart = c as u8;
+}
+
+pub fn getchar() -> i32 {
+    var uart: *u8 = UART_RX as *u8;
+    return *uart as i32;
+}
+
+pub fn print(s: *u8) {
+    var i: usize = 0;
+    while (s[i] != 0) {
+        putchar(s[i] as char);
+        i += 1;
+    }
+}
+
+pub fn println(s: *u8) {
+    print(s);
+    putchar('\n');
+}
+
+pub fn print_u32(v: u32) {
+    if (v >= 10) {
+        print_u32(v / 10);
+    }
+    putchar((v % 10 + 48) as char);
+}
+
+pub fn print_i32(v: i32) {
+    if (v < 0) {
+        putchar('-');
+        print_u32((0 - v) as u32);
+    } else {
+        print_u32(v as u32);
+    }
+}
+
+pub fn print_i64(v: i64) {
+    print_i32(v as i32);
+}
+
+pub fn print_hex(v: u32) {
+    var digits: *u8 = "0123456789abcdef";
+    var shift: i32 = 28;
+    while (shift >= 0) {
+        var nibble: u32 = (v >> (shift as u32)) & 15;
+        putchar(digits[nibble] as char);
+        shift -= 4;
+    }
+}

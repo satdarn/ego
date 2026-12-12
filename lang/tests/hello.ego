@@ -1,0 +1,7 @@
+// Conformance: docs/language.md section 14.1.
+import "std/io.ego";
+
+pub fn main(argc: i32, argv: **u8, envp: **u8) -> i32 {
+    io.println("hello, ego");
+    return 0;
+}
