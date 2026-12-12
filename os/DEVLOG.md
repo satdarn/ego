@@ -41,6 +41,9 @@ Time:
 **Works**
 
 - `git init -b main`, MIT `LICENSE`, `.gitignore`, CI workflow.
+- Public repo: <https://github.com/satdarn/ego>. CI green on Zig 0.17.0
+  (`zig build test` + `zig fmt --check`).
+- Milestones M1–M5 and issues #1–#5 created; M1 Boot due 2026-12-16.
 - `os/` skeleton: locked decisions, memory map, v0.1 syscall subset,
   `boot.s`, `kmain.ego`.
 - `os/kmain.ego` compiles today with the default generated `_start` and prints
