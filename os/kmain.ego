@@ -1,16 +1,14 @@
 //! Ego OS kernel entry.
 //!
-//! Day 3 deliverable: print the boot banner over UART and return 0. At that
-//! point `os/boot.s` will call `main` and the two objects will be linked with
-//! `ego-cc --no-start --link-asm os/boot.s`.
+//! Prints the boot banner over UART and returns 0. `zig build os` links this
+//! file after `os/boot.s`, whose `_start` calls `main`.
 //!
 //! The function is named `main` because that is the stage-0 compiler's
-//! reachability root today; `--no-start` suppresses the generated `_start` but
-//! not the root lookup.
+//! reachability root; `--no-start` suppresses the generated `_start` but not
+//! the root lookup.
 //!
-//! Until Day 3 this file is a stub: it is not compiled by `zig build`, and it
-//! deliberately uses the freestanding MMIO console because the syscall layer
-//! does not exist yet.
+//! It deliberately uses the freestanding MMIO console because the syscall
+//! layer does not exist yet.
 
 import "std/io.ego";
 

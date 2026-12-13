@@ -1,8 +1,7 @@
 ; Ego OS bootstrap.
 ;
-; This is the Day 3 deliverable, not yet wired into `zig build`. It exists so
-; the kernel entry contract is written down before the toolchain work that
-; consumes it (`ego-cc --no-start --link-asm os/boot.s`).
+; Built by `zig build os` and booted by `zig build run-os`, which links this
+; file with `os/kmain.ego` via `ego-cc --no-start --link-asm os/boot.s`.
 ;
 ; Contract with the emulator (docs/isa.md §8): after reset, pc = 0 and
 ; sp = ram_top, so _start must be placed at address 0 and must not rely on any

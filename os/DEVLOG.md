@@ -67,3 +67,59 @@ Time:
 **Time**
 
 - ~2 h (baseline, hygiene, docs, skeleton, CI).
+
+## Day 2 — Sat 2026-12-12: Scope pass
+
+**Works**
+
+- `os/README.md` now records the locked decisions, memory map, and the v0.1
+  syscall subset.
+- The milestone scope is cut: `spawn` only, no MMU, ramfs only, POSIX-like but
+  not POSIX.
+
+**Broken**
+
+- Nothing. Documentation only.
+
+**Next**
+
+- Day 3: `--no-start`/`--link-asm`, `zig build os`, `zig build run-os`.
+
+**Time**
+
+- ~1 h.
+
+## Day 3 — Sat 2026-12-12: First boot
+
+**Works**
+
+- `ego-cc --no-start` suppresses the generated `_start` while keeping the
+  "root module must define 'main'" check.
+- `ego-cc --link-asm <file>` is repeatable. Blocks are read as assembly text
+  and prepended to the generated assembly in argument order.
+- Compiler tests cover a linked boot (UART output and exit code), deterministic
+  output, block order, and the duplicate-`_start` diagnostic.
+- `zig build os` builds `os/build/kernel.ego.exe`; `zig build run-os` boots it.
+  `zig build test` also builds the kernel image.
+- `zig build run-os` prints `Ego OS 0.1` and exits 0.
+- Issues #1 and #2 closed.
+
+**Broken**
+
+- Trap entry is still the halt stub in `os/boot.s`; Day 4 replaces it.
+- No console abstraction, allocator, or syscalls yet.
+- A splash-screen prototype was built and deferred until the polish phase.
+
+**Next**
+
+- Day 4: trap entry, dispatch, `ecall`/`eret` (issue #3).
+
+**Deviation**
+
+- The kernel entry function is `main`, not `kmain` as `docs/os.md` §2 sketches,
+  because `main` is the stage-0 compiler's reachability root. `--no-start`
+  suppresses only the generated `_start`.
+
+**Time**
+
+- ~2 h (CLI plumbing, first boot, build wiring, tests, docs).
