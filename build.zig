@@ -116,6 +116,26 @@ pub fn build(b: *std.Build) void {
     const run_step = b.step("run", "Run the Ego emulator");
     run_step.dependOn(&run_cmd.step);
 
+    const mkdir_os_build = b.addSystemCommand(&.{ "mkdir", "-p", "os/build" });
+    mkdir_os_build.setCwd(b.path("."));
+
+    const os_cmd = b.addRunArtifact(cc_exe);
+    os_cmd.setCwd(b.path("."));
+    os_cmd.addArgs(&.{ "--no-start", "--link-asm" });
+    os_cmd.addFileArg(b.path("os/boot.s"));
+    os_cmd.addFileArg(b.path("os/kmain.ego"));
+    os_cmd.addArgs(&.{ "-o", "os/build/kernel.ego.exe" });
+    os_cmd.step.dependOn(&mkdir_os_build.step);
+    const os_step = b.step("os", "Build the Ego OS kernel image");
+    os_step.dependOn(&os_cmd.step);
+
+    const run_os_cmd = b.addRunArtifact(exe);
+    run_os_cmd.setCwd(b.path("."));
+    run_os_cmd.addArg("os/build/kernel.ego.exe");
+    run_os_cmd.step.dependOn(&os_cmd.step);
+    const run_os_step = b.step("run-os", "Build and boot the kernel in ego-emu");
+    run_os_step.dependOn(&run_os_cmd.step);
+
     const test_step = b.step("test", "Run all tests");
     test_step.dependOn(&run_isa_tests.step);
     test_step.dependOn(&run_emu_tests.step);
@@ -124,4 +144,5 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&exe.step);
     test_step.dependOn(&asm_exe.step);
     test_step.dependOn(&cc_exe.step);
+    test_step.dependOn(&os_cmd.step);
 }
