@@ -256,6 +256,115 @@ test "deterministic output" {
     try std.testing.expectEqualSlices(u8, first, second);
 }
 
+test "no_start with linked assembly boots" {
+    const boot_asm =
+        \\.text
+        \\        .globl _start
+        \\_start:
+        \\        call    main
+        \\        halt
+        \\
+    ;
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var diag = diagnostics.Diagnostics.init(allocator);
+    defer diag.deinit();
+
+    const source =
+        \\import "std/io.ego";
+        \\pub fn main() -> i32 {
+        \\    io.print("linked\n");
+        \\    return 0;
+        \\}
+    ;
+    const image = try compile(allocator, &diag, source, .{
+        .no_start = true,
+        .link_asm = &.{boot_asm},
+    });
+    try run(allocator, image, .{ .output = "linked\n" });
+
+    const again = try compile(allocator, &diag, source, .{
+        .no_start = true,
+        .link_asm = &.{boot_asm},
+    });
+    try std.testing.expectEqualSlices(u8, image, again);
+}
+
+test "linked assembly preserves block order" {
+    const first_asm =
+        \\.text
+        \\        .globl first_symbol
+        \\first_symbol:
+        \\        ret
+        \\
+    ;
+    const second_asm =
+        \\.text
+        \\        .globl second_symbol
+        \\second_symbol:
+        \\        ret
+        \\
+    ;
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var diag = diagnostics.Diagnostics.init(allocator);
+    defer diag.deinit();
+
+    const source =
+        \\pub fn main() -> i32 {
+        \\    return 0;
+        \\}
+    ;
+    const compilation = try driver.compileToAssembly(allocator, &diag, "test.ego", source, .{
+        .no_start = true,
+        .link_asm = &.{ first_asm, second_asm },
+    });
+    try std.testing.expect(compilation != null);
+
+    const assembly = compilation.?.assembly;
+    const first_at = std.mem.indexOf(u8, assembly, ".globl first_symbol").?;
+    const second_at = std.mem.indexOf(u8, assembly, ".globl second_symbol").?;
+    try std.testing.expect(first_at < second_at);
+    try std.testing.expect(first_at < std.mem.indexOf(u8, assembly, "main:").?);
+}
+
+test "linked assembly with duplicate _start is rejected" {
+    const boot_asm =
+        \\.text
+        \\        .globl _start
+        \\_start:
+        \\        call    main
+        \\        halt
+        \\
+    ;
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var diag = diagnostics.Diagnostics.init(allocator);
+    defer diag.deinit();
+
+    const source =
+        \\pub fn main() -> i32 {
+        \\    return 0;
+        \\}
+    ;
+    const compilation = try driver.compileToAssembly(allocator, &diag, "test.ego", source, .{
+        .link_asm = &.{boot_asm},
+    });
+    try std.testing.expect(compilation != null);
+
+    const image = try driver.writeImage(allocator, &diag, &compilation.?, .{});
+    try std.testing.expect(image == null);
+
+    const text = try diag.render(allocator);
+    try std.testing.expect(std.mem.indexOf(u8, text, "DuplicateSymbol") != null);
+}
+
 test "multiple independent diagnostics" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

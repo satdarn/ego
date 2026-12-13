@@ -14,6 +14,8 @@ const usage =
     \\      --user            Produce a user executable instead of a kernel image
     \\      --no-symbols      Omit the debug symbol table
     \\      --stdlib <dir>    Use an on-disk standard library root
+    \\      --no-start        Do not emit the generated _start stub
+    \\      --link-asm <file> Prepend assembly from <file> (repeatable)
     \\  -h, --help            Show this help
     \\
     \\The default output is the input stem plus `.ego.exe`, or `.s` with
@@ -36,6 +38,9 @@ pub fn main(init: std.process.Init) !u8 {
     var include_symbols = true;
     var emit_asm = false;
     var stdlib_dir: ?[]const u8 = null;
+    var no_start = false;
+    var link_asm_paths: std.ArrayListUnmanaged([]const u8) = .empty;
+    defer link_asm_paths.deinit(gpa);
 
     while (args.next()) |arg| {
         if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
@@ -60,6 +65,17 @@ pub fn main(init: std.process.Init) !u8 {
         } else if (std.mem.eql(u8, arg, "--stdlib")) {
             stdlib_dir = args.next() orelse {
                 try writeStderr(io, "ego-cc: --stdlib requires a path\n");
+                return 1;
+            };
+        } else if (std.mem.eql(u8, arg, "--no-start")) {
+            no_start = true;
+        } else if (std.mem.eql(u8, arg, "--link-asm")) {
+            const path = args.next() orelse {
+                try writeStderr(io, "ego-cc: --link-asm requires a path\n");
+                return 1;
+            };
+            link_asm_paths.append(gpa, path) catch {
+                try writeStderr(io, "ego-cc: out of memory\n");
                 return 1;
             };
         } else if (std.mem.startsWith(u8, arg, "-")) {
@@ -87,6 +103,23 @@ pub fn main(init: std.process.Init) !u8 {
         return 1;
     };
 
+    var link_asm: std.ArrayListUnmanaged([]const u8) = .empty;
+    for (link_asm_paths.items) |path| {
+        const text = std.Io.Dir.cwd().readFileAlloc(io, path, allocator, .limited(16 * 1024 * 1024)) catch {
+            const message = std.fmt.allocPrint(
+                allocator,
+                "ego-cc: failed to read --link-asm file '{s}'\n",
+                .{path},
+            ) catch "ego-cc: failed to read --link-asm file\n";
+            try writeStderr(io, message);
+            return 1;
+        };
+        link_asm.append(allocator, text) catch {
+            try writeStderr(io, "ego-cc: out of memory\n");
+            return 1;
+        };
+    }
+
     var loader = ego.driver.FileLoader{ .io = io };
     const options = ego.driver.Options{
         .loader = loader.loader(),
@@ -95,6 +128,8 @@ pub fn main(init: std.process.Init) !u8 {
         .entry = entry_symbol,
         .kernel = kernel,
         .include_symbols = include_symbols,
+        .no_start = no_start,
+        .link_asm = link_asm.items,
     };
 
     var diag = ego.Diagnostics.init(allocator);

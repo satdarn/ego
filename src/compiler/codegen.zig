@@ -25,12 +25,14 @@ pub fn generate(
     diag: *diagnostics.Diagnostics,
     modules: []*Module,
     root: *Module,
+    options: GeneratorOptions,
 ) GenError![]u8 {
     var gen = Generator{
         .allocator = allocator,
         .diag = diag,
         .modules = modules,
         .root = root,
+        .options = options,
     };
     try gen.emitProgram();
     return gen.text.toOwnedSlice(allocator);
@@ -57,11 +59,15 @@ const Frame = struct {
     }
 };
 
+pub const GeneratorOptions = struct {
+    no_start: bool = false,
+};
 const Generator = struct {
     allocator: std.mem.Allocator,
     diag: *diagnostics.Diagnostics,
     modules: []*Module,
     root: *Module,
+    options: GeneratorOptions,
     text: std.ArrayListUnmanaged(u8) = .empty,
     label_counter: u32 = 0,
     frame: Frame = .{},
@@ -199,6 +205,7 @@ const Generator = struct {
         if (!has_main) {
             self.diag.err(self.root.file, 1, 1, "root module must define 'main'", .{}) catch {};
         }
+        if (self.options.no_start) return;
         try self.emit(
             \\.globl _start
             \\_start:

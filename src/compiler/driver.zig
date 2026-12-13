@@ -60,6 +60,10 @@ pub const Options = struct {
     kernel: bool = true,
     /// Include debug symbols in the produced image.
     include_symbols: bool = true,
+    /// Skip _start emission; the root module must still define 'main'
+    no_start: bool = false,
+    /// Assembly text prepended before generated assembly, in order
+    link_asm: []const []const u8 = &.{},
 };
 
 /// The result of generating assembly for a module graph.
@@ -234,17 +238,25 @@ pub fn compileToAssembly(
 
     if (diag.hasErrors()) return null;
 
-    const assembly = codegen.generate(allocator, diag, ctx.modules.items, root) catch |err| switch (err) {
+    const gen_options: codegen.GeneratorOptions = .{ .no_start = options.no_start };
+    const generated = codegen.generate(allocator, diag, ctx.modules.items, root, gen_options) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Unsupported => return null,
     };
     if (diag.hasErrors()) return null;
 
+    var text: std.ArrayListUnmanaged(u8) = .empty;
+    for (options.link_asm) |block| {
+        try text.appendSlice(allocator, block);
+        if (block.len == 0 or block[block.len - 1] != '\n') try text.append(allocator, '\n');
+    }
+    try text.appendSlice(allocator, generated);
+
     const modules = try ctx.modules.toOwnedSlice(allocator);
     return .{
         .root = root,
         .modules = modules,
-        .assembly = assembly,
+        .assembly = try text.toOwnedSlice(allocator),
     };
 }
 
