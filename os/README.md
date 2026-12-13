@@ -2,9 +2,9 @@
 
 A minimal kernel, shell, and userland for the Ego CPU/compiler stack.
 
-This directory is the OS milestone. It is **not built by `zig build` yet** —
-the first buildable image is the Day 3 deliverable (`zig build run-os`). Until
-then the files here are the written contract plus stubs.
+This directory is the OS milestone. `zig build os` links `boot.s` with
+`kmain.ego` into `os/build/kernel.ego.exe`, and `zig build run-os` boots that
+image in `ego-emu`. The first boot prints `Ego OS 0.1` over UART.
 
 Read [`../docs/os.md`](../docs/os.md) for the full design. This file records
 the decisions that are *locked* and the subset that v0.1 will actually
@@ -15,7 +15,7 @@ semantics and this file is the source of truth for scope.
 
 | Area | State |
 |---|---|
-| Boot + banner over UART | planned — Day 3 |
+| Boot + banner over UART | done — Day 3 |
 | Trap entry, `ecall`, `eret` | planned — Day 4 |
 | Process loader (EGOEXE) | planned — Day 6 |
 | Syscalls | planned — Day 7 |
@@ -45,7 +45,7 @@ kernel milestone.
    `ecall` from user mode, kernel advances `mepc` by 4.
 6. **Filesystem.** ramfs only. No disk. The initial filesystem is embedded in
    the kernel image.
-7. **Toolchain.** `ego-cc` gains `--no-start` and `--link-asm <file>` so
+7. **Toolchain.** `ego-cc` gained `--no-start` and `--link-asm <file>` so
    hand-written assembly can be linked with compiler output. Kernel and user
    programs both use this path.
 8. **Compiler gaps to avoid.** No `i64`/`u64` code generation, no aggregate
@@ -94,21 +94,23 @@ flat for the first cut (no `mkdir`), which keeps ramfs small.
 Error convention: `a0` holds a negative errno on failure (`-EINVAL`,
 `-ENOENT`, `-ENOSYS`, ...). See `docs/os.md` §7.6.
 
-## Build commands (target shape)
+## Build commands
 
 ```sh
-zig build os        # compile kernel + embedded initramfs
-zig build run-os    # boot in ego-emu
-zig build user      # hello, counter, args, cat, ls, sh
+zig build test      # full suite; also builds the kernel image
+zig build os        # link os/boot.s + os/kmain.ego -> os/build/kernel.ego.exe
+zig build run-os    # build and boot in ego-emu (prints "Ego OS 0.1")
 ```
 
-Until Day 3 only the host toolchain exists:
+The kernel image can also be built by hand:
 
 ```sh
-zig build test
-./zig-out/bin/ego-cc lang/tests/hello.ego -o /build/hello.ego.exe
-./zig-out/bin/ego-emu /build/hello.ego.exe
+./zig-out/bin/ego-cc --no-start --link-asm os/boot.s os/kmain.ego \
+    -o os/build/kernel.ego.exe
+./zig-out/bin/ego-emu os/build/kernel.ego.exe
 ```
+
+`zig build user` (hello, counter, args, cat, ls, sh) is still future work.
 
 ## Non-goals
 
@@ -127,3 +129,7 @@ os/
 ├─ boot.s       # _start + trap vector stub (Day 3/4)
 └─ kmain.ego    # kernel entry, banner (Day 3)
 ```
+
+`boot.s` calls `main`. The stage-0 compiler's reachability root is `main`, so
+the kernel entry keeps that name rather than the `kmain` sketched in
+[`../docs/os.md`](../docs/os.md).

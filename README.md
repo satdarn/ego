@@ -24,16 +24,17 @@ hybrid kernel with traps, syscalls, preemptive scheduling, a ramfs, and a
 shell. Self-hosting (Milestone 4) is deliberately deferred until the OS
 exists, because the kernel is the stronger vertical slice.
 
-Nothing in `os/` is built yet. The first bootable image is targeted for
-2026-12-14 (`zig build run-os` prints `Ego OS 0.1`). The specifications in
+The kernel's first boot landed on 2026-12-12: `zig build run-os` links the
+hand-written entry stub with the Ego kernel and prints `Ego OS 0.1` in
+`ego-emu`. Traps, syscalls, and userland are next. The specifications in
 [`docs/`](docs/) are the source of truth.
 
 ## Try it
 
-The kernel and the browser demo do not exist yet. When they do, this section
-will hold the one-line command and a public URL:
+The kernel boots today; the browser demo is still to come:
 
-- `zig build run-os` — boot the kernel in `ego-emu` (target: 2026-12-14).
+- `zig build run-os` — build `os/build/kernel.ego.exe` and boot it in
+  `ego-emu`; prints `Ego OS 0.1`.
 - **Browser demo** — the emulator compiled to WebAssembly plus an xterm.js
   front end, in the stretch phase (Days 14–17).
 
@@ -44,6 +45,7 @@ Requires Zig 0.17.0.
 ```sh
 zig build test                                   # full test suite
 zig build                                        # ego-emu, ego-asm, ego-cc
+zig build run-os                                 # boot the kernel
 
 ./zig-out/bin/ego-cc lang/tests/hello.ego -o /tmp/hello.ego.exe
 ./zig-out/bin/ego-emu /tmp/hello.ego.exe
@@ -91,8 +93,8 @@ ego/
 
 The self-hosted compiler (`lang/compiler/`), image tooling (`src/tools/`,
 `images/`), and top-level integration suite (`tests/`) are planned but not
-present yet. `os/` currently contains the design contract and stubs; it is not
-wired into `zig build` until Day 3.
+present yet. `os/` builds through `zig build os` and boots with
+`zig build run-os`.
 
 ## Using the compiler
 
@@ -104,12 +106,17 @@ zig build
 ./zig-out/bin/ego-cc --emit-asm lang/tests/factorial.ego -o factorial.s
 ./zig-out/bin/ego-cc --user --no-symbols program.ego -o program.ego.exe
 ./zig-out/bin/ego-cc --entry _start program.ego -o program.ego.exe
+
+./zig-out/bin/ego-cc --no-start --link-asm os/boot.s os/kmain.ego \
+    -o os/build/kernel.ego.exe
 ```
 
-The compiler targets freestanding kernel images for now: a generated `_start`
-calls `main(0, null, null)` and then executes `halt`. There is no kernel or
-`libego` yet, so `--user` images only work for programs that do not use
-syscalls.
+The compiler targets freestanding kernel images for now: by default a generated
+`_start` calls `main(0, null, null)` and then executes `halt`. `--no-start`
+suppresses that stub so a hand-written entry point can be supplied, and
+`--link-asm <file>` (repeatable) prepends assembly text before compiler output.
+There is no kernel or `libego` yet, so `--user` images only work for programs
+that do not use syscalls.
 
 ## Milestones
 
